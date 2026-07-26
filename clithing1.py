@@ -1,4 +1,5 @@
 import argparse
+from importlib.metadata import files
 from pathlib import Path
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
@@ -52,18 +53,64 @@ def build_rename(files: list[Path], pattern:str, start:int) ->list[tuple[Path, P
 
         if new_name in used:
             raise ValueError(f"Duplicate new file name generated: {new_name}. Please adjust the pattern or starting number.")
-            used.add(new_name)
-            prv.append((old_path, new_path)))
+        used.add(new_name)
+        prv.append((old_path, new_name))
 
         return prv
 
-    def execute_rename(prv:list[tuple(Path, Path]]) -> None:
-        """Executes the renaming of files based on the preview list."""
-        for old_path, new_path in prv:
-            if new_path.exists():
-                raise FileExistsError(f"Cannot rename {old_path} to {new_path}: target file already exists.")
-            try:
-                old_path.rename(new_path)
-                print(f"Renamed: {old_path} -> {new_path}")
-            except Exception as e:
-                print(f"Error renaming {old_path}: {e}")
+def execute_rename(prv:list[tuple[Path, Path]]) -> None:
+    """Executes the renaming of files based on the preview list."""
+    for old_path, new_name in prv:
+        if new_name.exists():
+            raise FileExistsError(f"Cannot rename {old_path} to {new_name}: target file already exists.")
+        try:
+            old_path.rename(new_name)
+            print(f"Renamed: {old_path} -> {new_name}")
+        except Exception as e:
+            print(f"Error renaming {old_path}: {e}")
+    
+def run_rename(args) -> None:
+    """Run the rename command based on parsed arguments."""
+    files = discover_files(args.folder, args.match)
+    if not files:
+        print("No files found to rename.")
+        return
+    try:
+        prv = build_rename(files, args.pattern, args.start)
+    except ValueError as e:
+        print(f"Error: {e}")
+        return
+    print(f"Found {len(prv)} files to rename:\n")
+    for old_path, new_name in prv:
+        print(f"{old_path} -> {new_name}")    
+    if args.dry_run:
+        print("\nDry run only - no files were changed. Remove --dry-run to apply.")
+
+    return
+
+    print("\nApplying changes...")
+    execute_rename(prv)
+
+def run_convert(args) -> None:
+    files = discover_files(args.folder, args.match)
+    if not files:
+        print("No files found to convert.")
+        return
+    print(f"Found {len(files)} files to convert\n")
+    for i in files:
+        print(f"  {i.name}")
+
+
+def main():
+    parser=build_parser()
+    args=parser.parse_args()
+    try:
+        if args.command == 'rename':
+            run_rename(args)
+        elif args.command == 'convert':
+            run_convert(args)
+    except Exception as e:
+        print(f"Error: {e}")
+
+if __name__ == "__main__":
+    main()
